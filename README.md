@@ -1,7 +1,7 @@
 # MikroTik MCP Server
 
-MCP (Model Context Protocol) server yang memungkinkan asisten AI (Antigravity, VS Code,
-Claude Desktop, dll.) memeriksa konfigurasi router **MikroTik RouterOS** lewat tool calling.
+MCP (Model Context Protocol) server yang memungkinkan asisten AI di klien MCP apa pun
+(Antigravity, VS Code, Claude, Cursor, Gemini CLI, dll.) memeriksa konfigurasi router **MikroTik RouterOS** lewat tool calling.
 
 > **Status: starter / work in progress.** Bukan produk resmi MikroTik. Default-nya
 > **read-only**. Uji dulu di router lab sebelum dipakai di jaringan penting.
@@ -58,7 +58,13 @@ Pastikan SSH aktif dan sebaiknya dibatasi ke LAN:
 
 ## 3. Konfigurasi
 
-Salin `.env.example` menjadi `.env` lalu isi:
+Server membaca konfigurasi dari **environment variable**. Cara memberikannya ada dua:
+
+- Lewat blok `env` di konfigurasi klien MCP (lihat bagian 5), atau
+- Lewat shell untuk uji manual: salin `.env.example` menjadi `.env`, isi, lalu
+  `set -a; source .env; set +a` sebelum menjalankan server/Inspector.
+
+> Server **tidak** membaca file `.env` secara otomatis.
 
 | Variable | Wajib | Keterangan |
 |---|:---:|---|
@@ -78,7 +84,11 @@ npx @modelcontextprotocol/inspector venv/bin/python mikrotik_mcp_server.py
 
 ## 5. Daftarkan ke klien MCP
 
-Format umum (`command`, `args`, `env`) berlaku untuk sebagian besar klien MCP:
+Server ini memakai transport **stdio** standar MCP, sehingga bisa dipakai di klien MCP
+mana pun: Antigravity, VS Code (Copilot), Claude Desktop, Claude Code, Cursor, Gemini CLI,
+dan lainnya. Yang berbeda hanya **lokasi file konfigurasi** dan sedikit nama key-nya.
+
+Isi intinya sama di semua klien (`command`, `args`, `env`):
 
 ```json
 {
@@ -96,8 +106,39 @@ Format umum (`command`, `args`, `env`) berlaku untuk sebagian besar klien MCP:
 }
 ```
 
-File konfigurasi klien berisi password, jadi **jangan di-commit**. Cek lokasi file
-konfigurasi MCP di dokumentasi klien yang Anda pakai (Antigravity, Claude Desktop, dll.).
+### Contoh per klien
+
+| Klien | Cara mendaftarkan |
+|---|---|
+| **Antigravity** | Buka panel agent → *Manage MCP Servers* → *View raw config*, lalu tambahkan blok `mikrotik` di `mcpServers` |
+| **VS Code** | File `.vscode/mcp.json`. Key-nya `servers` (bukan `mcpServers`), tambahkan `"type": "stdio"` |
+| **Claude Desktop** | `claude_desktop_config.json`, format `mcpServers` seperti di atas |
+| **Claude Code** | `claude mcp add mikrotik -e MIKROTIK_HOST=... -- /path/venv/bin/python /path/mikrotik_mcp_server.py` |
+| **Cursor** | `~/.cursor/mcp.json`, format `mcpServers` |
+| **Gemini CLI** | `~/.gemini/settings.json`, format `mcpServers` |
+
+Lokasi dan sintaks dapat berubah antarversi, jadi cek dokumentasi resmi klien Anda.
+
+Contoh VS Code (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "mikrotik": {
+      "type": "stdio",
+      "command": "/path/absolut/ke/mikrotik-mcp/venv/bin/python",
+      "args": ["/path/absolut/ke/mikrotik-mcp/mikrotik_mcp_server.py"],
+      "env": {
+        "MIKROTIK_HOST": "192.168.88.1",
+        "MIKROTIK_USER": "mcp-bot",
+        "MIKROTIK_PASSWORD": "ganti-dengan-password-anda"
+      }
+    }
+  }
+}
+```
+
+File konfigurasi klien berisi password, jadi **jangan di-commit** ke repo.
 
 ## Catatan macOS
 
@@ -112,8 +153,14 @@ mikrotik_mcp_server.py   # kode server MCP
 requirements.txt         # dependensi Python
 .env.example             # contoh konfigurasi (tanpa rahasia)
 .gitignore
+LICENSE
 README.md
 ```
+
+## Lisensi
+
+[MIT](LICENSE) © 2026 Indra Koto. Perangkat lunak disediakan "apa adanya", tanpa jaminan.
+Anda bertanggung jawab atas perubahan yang terjadi pada router Anda.
 
 ## Roadmap
 
