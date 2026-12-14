@@ -114,14 +114,41 @@ Isi intinya sama di semua klien (`command`, `args`, `env`):
 
 | Klien | Cara mendaftarkan |
 |---|---|
-| **Antigravity** | Buka panel agent → *Manage MCP Servers* → *View raw config*, lalu tambahkan blok `mikrotik` di `mcpServers` |
-| **VS Code** | File `.vscode/mcp.json`. Key-nya `servers` (bukan `mcpServers`), tambahkan `"type": "stdio"` |
+| **Antigravity** (IDE, ekstensi VS Code, CLI) | Workspace: `<proyek>/.agents/mcp_config.json`. Global: `~/.gemini/config/mcp_config.json`. Format `mcpServers`. Di Antigravity IDE: **⋯ → MCP Servers → Manage MCP Servers → View raw config**. Di CLI: `agy mcp add` atau `/mcp`. Lihat bagian Antigravity di bawah |
+| **VS Code (GitHub Copilot)** | File `.vscode/mcp.json`. Key-nya `servers` (bukan `mcpServers`), tambahkan `"type": "stdio"` |
 | **Claude Desktop** | `claude_desktop_config.json`, format `mcpServers` seperti di atas |
 | **Claude Code** | `claude mcp add mikrotik -e MIKROTIK_HOST=... -- /path/venv/bin/python /path/mikrotik_mcp_server.py` |
 | **Cursor** | `~/.cursor/mcp.json`, format `mcpServers` |
 | **Gemini CLI** | `~/.gemini/settings.json`, format `mcpServers` |
 
 Lokasi dan sintaks dapat berubah antarversi, jadi cek dokumentasi resmi klien Anda.
+
+### Antigravity (sudah diuji)
+
+Diuji di Antigravity pada VS Code. Karena server membaca `.env` dari folder skripnya sendiri,
+konfigurasi **tidak perlu memuat password**. Buat `.agents/mcp_config.json` di folder proyek:
+
+```json
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "/path/absolut/ke/mikrotik-mcp/venv/bin/python",
+      "args": ["/path/absolut/ke/mikrotik-mcp/mikrotik_mcp_server.py"]
+    }
+  }
+}
+```
+
+Catatan:
+
+- **Reload jendela** setelah membuat file, lalu **mulai percakapan baru**. Daftar tool
+  ditetapkan saat percakapan dimulai, jadi percakapan lama tidak melihat server baru.
+- Panel pengelola MCP (**⋯ → MCP Servers**) terdokumentasi untuk Antigravity IDE mandiri.
+  Di ekstensi VS Code panel itu mungkin tidak ada, tetapi server tetap terdeteksi dari
+  file konfigurasi.
+- Secara default tool MCP berjalan dalam mode **Ask** (minta persetujuan). Biarkan begitu
+  untuk `run_command`. Hindari aturan izin `mcp(*)` atau `mcp(mikrotik/*)`.
+- `.agents/` sudah di `.gitignore` karena berisi path khusus komputer Anda.
 
 Contoh VS Code (`.vscode/mcp.json`):
 
