@@ -12,7 +12,7 @@ Diuji pada: hAP ax lite, RouterOS 7.19.6 (stable).
 
 | Tool | Jalur | Fungsi |
 |---|---|---|
-| `run_command` | SSH (`paramiko`) | Menjalankan satu perintah CLI RouterOS (mis. `/ip firewall filter print`) |
+| `run_command` | SSH (`paramiko`) | Menjalankan satu perintah CLI RouterOS **hanya-baca**: `print`, `export` dan `ping count=N` |
 | `list_interfaces` | RouterOS API (`librouteros`) | Daftar interface |
 | `list_ip_addresses` | RouterOS API | Daftar alamat IP |
 | `get_system_resource` | RouterOS API | Versi, CPU, memori, uptime |
@@ -24,7 +24,9 @@ Tool API butuh service `api` aktif di router. Untuk pemakaian SSH saja, cukup `r
 
 1. **Pengaman utama ada di router, bukan di kode.** Pakai akun dengan grup berhak
    **read saja**. Router sendiri akan menolak perubahan, apa pun perintah yang dikirim.
-2. Filter kata kunci di `run_command` hanyalah lapisan tambahan dan bisa dilewati.
+2. `run_command` memakai **allowlist ketat** (hanya `print`, `export`, `ping count=1..10`;
+   menolak `;`, `|`, `$`, `[ ]`, `file=`, `show-sensitive`, dll.). Ini lapisan tambahan,
+   bukan pengganti akun read-only. Tesnya ada di `tests/test_validator.py`.
 3. Jangan pakai akun `admin` untuk MCP.
 4. Jangan commit kredensial. Gunakan `.env` (sudah di `.gitignore`).
 5. Perubahan konfigurasi harus dikonfirmasi manusia sebelum dijalankan.
@@ -60,21 +62,23 @@ Pastikan SSH aktif dan sebaiknya dibatasi ke LAN:
 
 Server membaca konfigurasi dari **environment variable**. Cara memberikannya ada dua:
 
-- Lewat blok `env` di konfigurasi klien MCP (lihat bagian 5), atau
-- Lewat shell untuk uji manual: salin `.env.example` menjadi `.env`, isi, lalu
-  `set -a; source .env; set +a` sebelum menjalankan server/Inspector.
-
-> Server **tidak** membaca file `.env` secara otomatis.
+- File `.env` di folder proyek (paling mudah): salin `.env.example` menjadi `.env` lalu isi.
+  File ini dibaca otomatis dan **tidak ikut git**.
+- Atau lewat blok `env` di konfigurasi klien MCP (lihat bagian 5). Nilai di sini
+  diutamakan atas `.env`.
 
 | Variable | Wajib | Keterangan |
 |---|:---:|---|
 | `MIKROTIK_HOST` | ya | IP/hostname router |
 | `MIKROTIK_USER` | ya | Username (akun read-only) |
-| `MIKROTIK_PASSWORD` | ya | Password |
+| `MIKROTIK_PASSWORD` | ya* | Password (*opsional jika memakai `MIKROTIK_SSH_KEY`) |
+| `MIKROTIK_SSH_KEY` | tidak | Path private key SSH untuk `run_command` |
 | `MIKROTIK_SSH_PORT` | tidak | Default `22` |
 | `MIKROTIK_API_PORT` | tidak | Default `8728` (`8729` jika TLS) |
 | `MIKROTIK_API_TLS` | tidak | `1` untuk API-SSL |
-| `MIKROTIK_ALLOW_WRITE` | tidak | `1` mengizinkan perintah tulis. Default `0` |
+
+Tool API (`list_interfaces`, dll.) saat ini hanya mendukung password.
+Server ini **tidak punya mode tulis**. Tool tulis akan ditambahkan terpisah, dengan konfirmasi.
 
 ## 4. Uji dengan MCP Inspector (opsional)
 
@@ -146,10 +150,17 @@ Jika koneksi ke router ditolak dengan `No route to host`, aktifkan izin
 **System Settings → Privacy & Security → Local Network** untuk aplikasi yang
 menjalankan server (VS Code, Antigravity, Terminal).
 
+## Tes
+
+```bash
+python -m unittest discover tests
+```
+
 ## Struktur repo
 
 ```
 mikrotik_mcp_server.py   # kode server MCP
+tests/test_validator.py  # tes validator perintah read-only
 requirements.txt         # dependensi Python
 .env.example             # contoh konfigurasi (tanpa rahasia)
 .gitignore
@@ -164,7 +175,7 @@ Anda bertanggung jawab atas perubahan yang terjadi pada router Anda.
 
 ## Roadmap
 
-- [ ] Izinkan `export`/`print` yang aman, dan buat mode read-only lebih ketat
-- [ ] Autentikasi SSH key
+- [x] Allowlist read-only (`print`, `export`, `ping`) dengan tes
+- [x] Membaca `.env` otomatis, SSH key untuk `run_command`
 - [ ] Tool generik baca (`api_print`)
 - [ ] Tool tulis terbatas dengan backup otomatis dan konfirmasi manual
