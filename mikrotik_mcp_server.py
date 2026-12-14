@@ -186,7 +186,7 @@ def _api_connect():
         username=user,
         password=password,
         port=port,
-        login_methods=(ros_login_plain,),
+        login_method=ros_login_plain,
         timeout=10,
     )
     if use_tls:
