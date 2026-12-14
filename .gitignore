@@ -1,0 +1,34 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Kredensial & konfigurasi lokal -- JANGAN PERNAH di-commit
+.env
+.env.*
+!.env.example
+mcp_config.json
+claude_desktop_config.json
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Backup/export router (bisa berisi data sensitif)
+*.backup
+*.rsc
+exports/
+backups/
+
+# Catatan percakapan lokal
+hasil-percakapan-dengan-claude.md
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
