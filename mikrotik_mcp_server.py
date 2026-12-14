@@ -213,18 +213,28 @@ def _rows_to_text(rows: list[dict]) -> str:
 # Tools
 # ---------------------------------------------------------------------------
 
-@mcp.tool()
-def run_command(command: str) -> str:
-    """Jalankan satu perintah console RouterOS (HANYA BACA) lewat SSH.
+_DANGEROUS_WRITE_VERBS = (
+    "reset-configuration", "reboot", "shutdown", "flash", "upgrade", "downgrade",
+)
 
-    Diizinkan: perintah `print` (mis. "/ip firewall filter print where chain=input"),
-    `export` (mis. "/ip firewall export", tanpa file=), dan "/ping <host> count=N".
-    Semua perintah lain ditolak.
-    """
-    reason = validate_read_only_command(command)
-    if reason:
-        return f"Ditolak (server ini hanya-baca): {reason}."
 
+def validate_write_command(command: str) -> str | None:
+    """Validasi dasar untuk satu perintah tulis RouterOS."""
+    cmd = command.strip()
+    if not cmd:
+        return "perintah kosong"
+    if len(cmd) > 1000:
+        return "perintah terlalu panjang"
+    if any(ch in cmd for ch in ("\n", "\r", ";")):
+        return "hanya satu perintah per pemanggilan yang diizinkan"
+    low = cmd.lower()
+    for verb in _DANGEROUS_WRITE_VERBS:
+        if re.search(rf"(?<![a-z0-9-]){re.escape(verb)}(?![a-z0-9-])", low):
+            return f"perintah berbahaya '{verb}' tidak diizinkan"
+    return None
+
+
+def _ssh_exec(command: str) -> str:
     try:
         client = _ssh_connect()
     except Exception as exc:  # noqa: BLE001
@@ -244,6 +254,34 @@ def run_command(command: str) -> str:
         return f"Gagal menjalankan perintah: {exc}"
     finally:
         client.close()
+
+
+@mcp.tool()
+def run_command(command: str) -> str:
+    """Jalankan satu perintah console RouterOS (HANYA BACA) lewat SSH.
+
+    Diizinkan: perintah `print` (mis. "/ip firewall filter print where chain=input"),
+    `export` (mis. "/ip firewall export", tanpa file=), dan "/ping <host> count=N".
+    Semua perintah lain ditolak.
+    """
+    reason = validate_read_only_command(command)
+    if reason:
+        return f"Ditolak (server ini hanya-baca): {reason}."
+    return _ssh_exec(command)
+
+
+@mcp.tool()
+def run_write_command(command: str) -> str:
+    """Jalankan satu perintah tulis console RouterOS lewat SSH.
+
+    Hanya aktif jika environment variable MIKROTIK_ALLOW_WRITE=1.
+    """
+    if os.environ.get("MIKROTIK_ALLOW_WRITE", "0") != "1":
+        return "Ditolak: MIKROTIK_ALLOW_WRITE belum diset ke 1 di .env."
+    reason = validate_write_command(command)
+    if reason:
+        return f"Ditolak: {reason}."
+    return _ssh_exec(command)
 
 
 def _api_read(*path: str) -> str:
